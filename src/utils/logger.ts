@@ -1,5 +1,7 @@
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
+import { format } from 'node:util';
+
 interface Logger {
   debug(message: string, ...args: unknown[]): void;
   info(message: string, ...args: unknown[]): void;
@@ -30,27 +32,32 @@ class ConsoleLogger implements Logger {
     return `[${timestamp}] [${level.toUpperCase()}] ${message}`;
   }
 
+  private writeStderr(level: LogLevel, message: string, ...args: unknown[]): void {
+    const formatted = format(this.formatMessage(level, message), ...args);
+    process.stderr.write(`${formatted}\n`);
+  }
+
   debug(message: string, ...args: unknown[]): void {
     if (this.shouldLog('debug')) {
-      console.debug(this.formatMessage('debug', message), ...args);
+      this.writeStderr('debug', message, ...args);
     }
   }
 
   info(message: string, ...args: unknown[]): void {
     if (this.shouldLog('info')) {
-      console.info(this.formatMessage('info', message), ...args);
+      this.writeStderr('info', message, ...args);
     }
   }
 
   warn(message: string, ...args: unknown[]): void {
     if (this.shouldLog('warn')) {
-      console.warn(this.formatMessage('warn', message), ...args);
+      this.writeStderr('warn', message, ...args);
     }
   }
 
   error(message: string, ...args: unknown[]): void {
     if (this.shouldLog('error')) {
-      console.error(this.formatMessage('error', message), ...args);
+      this.writeStderr('error', message, ...args);
     }
   }
 }

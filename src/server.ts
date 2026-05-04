@@ -43,6 +43,21 @@ export class MCPServer {
     this.setupHandlers();
   }
 
+  private createStructuredToolResponse<T extends Record<string, unknown>>(payload: T): {
+    content: Array<{ type: 'text'; text: string }>;
+    structuredContent: T;
+  } {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(payload),
+        },
+      ],
+      structuredContent: payload,
+    };
+  }
+
   private setupHandlers(): void {
     // List available tools
     this.server.setRequestHandler(ListToolsRequestSchema, async () => {
@@ -233,19 +248,13 @@ export class MCPServer {
 
             const skills = this.executor.listSkills(filter, source);
             const lastSync = this.registry.getLastSync();
-
-            return {
-              content: [
-                {
-                  type: 'text',
-                  text: JSON.stringify({
-                    skills,
-                    total: skills.length,
-                    lastSync: lastSync?.toISOString(),
-                  }),
-                },
-              ],
+            const response = {
+              skills,
+              total: skills.length,
+              ...(lastSync ? { lastSync: lastSync.toISOString() } : {}),
             };
+
+            return this.createStructuredToolResponse(response);
           }
 
           case 'get_skill': {
@@ -283,22 +292,15 @@ export class MCPServer {
               };
             }
 
-            return {
-              content: [
-                {
-                  type: 'text',
-                  text: JSON.stringify({
-                    id: skill.id,
-                    name: skill.name,
-                    description: skill.description,
-                    content: result.content,
-                    source: skill.source,
-                    parameters: skill.parameters,
-                    metadata: skill.metadata,
-                  }),
-                },
-              ],
-            };
+            return this.createStructuredToolResponse({
+              id: skill.id,
+              name: skill.name,
+              description: skill.description,
+              content: result.content,
+              source: skill.source,
+              parameters: skill.parameters,
+              metadata: skill.metadata,
+            });
           }
 
           case 'invoke_skill': {
@@ -325,6 +327,10 @@ export class MCPServer {
 
             const result = await this.executor.invokeSkill(skillId, parameters);
 
+            if (result.success) {
+              return this.createStructuredToolResponse(result);
+            }
+
             return {
               content: [
                 {
@@ -339,6 +345,11 @@ export class MCPServer {
           case 'refresh_skills': {
             if (this.onRefresh) {
               const result = await this.onRefresh();
+
+              if (result.success) {
+                return this.createStructuredToolResponse(result);
+              }
+
               return {
                 content: [
                   {
@@ -349,17 +360,14 @@ export class MCPServer {
                 isError: !result.success,
               };
             }
-            return {
-              content: [
-                {
-                  type: 'text',
-                  text: JSON.stringify({
-                    success: true,
-                    message: 'Skills refresh triggered. Use list_skills to see updated skills.',
-                  }),
-                },
-              ],
-            };
+
+            return this.createStructuredToolResponse({
+              success: true,
+              skillsUpdated: 0,
+              skillsAdded: 0,
+              skillsRemoved: 0,
+              message: 'Skills refresh triggered. Use list_skills to see updated skills.',
+            });
           }
 
           default:

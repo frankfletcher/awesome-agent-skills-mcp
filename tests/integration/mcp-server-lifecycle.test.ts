@@ -201,9 +201,16 @@ describe('MCP Server Full Lifecycle', () => {
 
       expect(response).toHaveProperty('result');
       expect(response.result).toHaveProperty('content');
+      expect(response.result).toHaveProperty('structuredContent');
       expect(Array.isArray(response.result?.content)).toBe(true);
 
       const content = response.result?.content as Array<{ type: string; text: string }>;
+      const structuredContent = response.result?.structuredContent as {
+        skills: unknown[];
+        total: number;
+        lastSync?: string;
+      };
+
       expect(content.length).toBeGreaterThan(0);
       expect(content[0]).toHaveProperty('type', 'text');
 
@@ -213,6 +220,7 @@ describe('MCP Server Full Lifecycle', () => {
       expect(data).toHaveProperty('total');
       expect(Array.isArray(data.skills)).toBe(true);
       expect(typeof data.total).toBe('number');
+      expect(structuredContent).toEqual(data);
     });
 
     it('should filter skills by source', async () => {
